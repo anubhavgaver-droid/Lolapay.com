@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block body %}
+{% if error %}<p><b>{{error}}</b></p>{% endif %}
+{% if not ok %}<h2>Admin login</h2><form method="post"><input type="hidden" name="action" value="login">
+<input type="password" name="password" placeholder="Password" required><button>Login</button></form>
+{% else %}<h2>Paytm account</h2><form method="post"><input type="hidden" name="action" value="connect">
+<input name="name" placeholder="Business name" value="{{acc.name if acc}}" required>
+<input name="mobile" placeholder="Mobile number" value="{{acc.mobile if acc}}" required>
+<input name="upi" placeholder="Paytm merchant UPI ID" value="{{acc.upi if acc}}" required>
+<input name="mid" placeholder="Paytm MID" value="{{acc.mid if acc}}" required>
+<button>Account save karein</button></form>
+<h2>Payment link</h2><form method="post"><input type="hidden" name="action" value="link">
+<input name="amount" inputmode="decimal" placeholder="Amount (₹)" required>
+<input name="note" placeholder="Note"><button>Link banayein</button></form>
+{% if link %}<p><a href="{{link}}">{{link}}</a></p>{% endif %}
+<h2>Aakhri orders</h2><ul>{% for o in orders %}<li><a href="/pay/{{o._id}}">{{o._id}}</a>: ₹{{o.amount}}, {{o.status}}</li>{% else %}<li>Abhi koi order nahi</li>{% endfor %}</ul>{% endif %}
+{% endblock %}

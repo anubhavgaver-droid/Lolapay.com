@@ -1,1 +1,14 @@
-
+{% extends "base.html" %}{% block body %}
+<p>{{o.name}} ko payment</p><p class="big">₹{{o.amount}}</p>
+<div id="box"><img src="data:image/png;base64,{{qr}}" alt="UPI QR code">
+<a class="btn" href="{{intent}}">UPI app se pay karein</a></div>
+<p id="msg">Payment ka intezaar hai…</p><p>Order ID: {{o._id}}</p>
+<script>
+async function poll(){
+  try{const r=await (await fetch("/status/{{o._id}}")).json();
+    if(r.status==="PAID"){document.getElementById("box").remove();document.getElementById("msg").textContent="Payment ho gaya ✅";return}
+  }catch(e){}
+  setTimeout(poll,5000)
+}
+poll()
+</script>{% endblock %}
