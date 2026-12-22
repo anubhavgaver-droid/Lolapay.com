@@ -1,0 +1,5 @@
+flask
+gunicorn
+pymongo[srv]
+requests
+qrcode[pil]
