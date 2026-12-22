@@ -1,7 +1,7 @@
 import os, io, json, time, base64, secrets, hmac
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
-from urllib.parse import urlencode, quote
+from urllib.parse import urlencode, quote, urlsplit, parse_qsl
 import requests, qrcode
 from flask import Flask, request, session, redirect, render_template, jsonify, abort
 from pymongo import MongoClient, ReturnDocument
@@ -30,7 +30,7 @@ def new_order(amount, note):
         abort(400, "Pehle admin page par Paytm account connect karein")
     oid = "ORD" + secrets.token_hex(10).upper()
     db.orders.insert_one({"_id": oid, "amount": amount, "note": note[:100], "status": "PENDING",
-                          "mid": acc["mid"], "upi": acc["upi"], "name": acc["name"],
+                          "mid": acc["mid"], "upi": acc["upi"], "name": acc["name"], "qr": acc.get("qr", ""),
                           "checked": 0, "created": datetime.now(timezone.utc)})
     return oid
 
@@ -73,7 +73,10 @@ def admin():
             abort(403)
         elif action == "connect":
             acc = {k: f.get(k, "").strip() for k in ("mid", "upi", "mobile", "name")}
-            if all(acc.values()) and "@" in acc["upi"]:
+            qr = f.get("qr", "").strip()
+            qr_ok = not qr or (qr.startswith("upi://pay?") and dict(parse_qsl(urlsplit(qr).query)).get("pa") == acc["upi"])
+            if all(acc.values()) and "@" in acc["upi"] and qr_ok:
+                acc["qr"] = qr
                 db.settings.replace_one({"_id": "paytm"}, acc, upsert=True)
             else:
                 error = "Sabhi field sahi se bharein"
@@ -91,8 +94,11 @@ def admin():
 @app.route("/pay/<oid>")
 def pay(oid):
     o = db.orders.find_one({"_id": oid}) or abort(404)
-    intent = "upi://pay?" + urlencode({"pa": o["upi"], "pn": o["name"], "am": o["amount"],
-                                       "tr": oid, "tn": oid, "cu": "INR"}, quote_via=quote, safe="@")
+    params = dict(parse_qsl(urlsplit(o.get("qr", "")).query))
+    params.pop("sign", None)
+    params.setdefault("pn", o["name"])
+    params.update(pa=o["upi"], am=o["amount"], tr=oid, tn=oid, cu="INR")
+    intent = "upi://pay?" + urlencode(params, quote_via=quote, safe="@")
     buf = io.BytesIO()
     qrcode.make(intent).save(buf, format="PNG")
     return render_template("pay.html", o=o, intent=intent, qr=base64.b64encode(buf.getvalue()).decode())
